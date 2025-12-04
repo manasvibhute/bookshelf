@@ -4,7 +4,7 @@ import Bookshelf from "../components/Books/Bookshelf";
 import FilterDropdown from '../components/Books/FilterDropdown';
 import { FaFilter, FaHeart, FaRegHeart } from 'react-icons/fa';
 
-const Dashboard = ({ darkMode, toggleDarkMode, currentUser }) => {
+const Dashboard = ({ darkMode, toggleDarkMode, currentUser, handleLogout }) => {
   console.log("currentUser prop:", currentUser);
 
   const [favorites, setFavorites] = useState([]);

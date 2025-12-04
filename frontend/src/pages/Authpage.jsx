@@ -37,10 +37,15 @@ const AuthPage = ({ onLogin }) => {
       const data = await response.json();
       console.log(data);
 
-      if (data.user) { // backend returns user object
+      if (data.user) {
+        // Save auth info consistently
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user)); // 👈 use "user"
+
         if (onLogin) onLogin(data.user);
         navigate(type === 'login' ? '/dashboard' : '/auth/login');
-      } else {
+      }
+      else {
         alert(data.msg || data.error || `${type} failed`);
       }
     } catch (err) {

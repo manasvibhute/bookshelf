@@ -17,23 +17,27 @@ router.get('/user/:userId', async (req, res) => {
 // POST a book for a user
 router.post('/user/:userId', async (req, res) => {
   const { userId } = req.params;
-  let { title, author, genre, status, rating, cover } = req.body;
+  let { title, author, genre, status, rating, cover, remark } = req.body;
 
-  // Default values
   status = status || 'Want to Read';
   cover = cover || null;
   rating = status === 'Finished' ? rating : null;
+  remark = status === 'Finished' ? remark : null;
 
   try {
     const result = await pool.query(
-      'INSERT INTO books (title, author, genre, status, rating, cover, user_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *',
-      [title, author, genre, status, rating, cover, userId]
+      `INSERT INTO books (title, author, genre, status, rating, cover, review, user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [title, author, genre, status, rating, cover, remark, userId]
     );
 
     res.status(201).json(result.rows[0]);
   } catch (err) {
+    console.log(err); // IMPORTANT — shows actual error!
     res.status(400).json({ message: err.message });
   }
 });
+
 
 export default router;

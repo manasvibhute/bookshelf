@@ -6,11 +6,6 @@ const Navbar = ({ darkMode, toggleDarkMode, onLogout }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Determine which secondary page to show
-  const isDashboard = location.pathname === '/dashboard';
-  const secondaryLabel = isDashboard ? 'Quotes' : 'Books';
-  const secondaryTarget = isDashboard ? '/quotes' : '/dashboard';
-
   return (
     <nav
       className={`w-full px-8 py-2 shadow-md flex items-center justify-between ${
@@ -20,7 +15,7 @@ const Navbar = ({ darkMode, toggleDarkMode, onLogout }) => {
       {/* Left: Website Name */}
       <div className="text-2xl font-bold text-purple-700">BookShelf</div>
 
-      {/* Middle: Home / Secondary */}
+      {/* Middle: Home / Dashboard */}
       <div className="flex items-center gap-6 font-semibold">
         <button
           onClick={() => navigate('/')}
@@ -29,10 +24,10 @@ const Navbar = ({ darkMode, toggleDarkMode, onLogout }) => {
           Home
         </button>
         <button
-          onClick={() => navigate(secondaryTarget)}
-          className={location.pathname === secondaryTarget ? 'underline' : ''}
+          onClick={() => navigate('/dashboard')}
+          className={location.pathname === '/dashboard' ? 'underline' : ''}
         >
-          {secondaryLabel}
+          Dashboard
         </button>
       </div>
 

@@ -3,7 +3,12 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
 import AuthPage from './pages/Authpage';
 import Dashboard from './pages/Dashboard';
-import Quotes from './pages/Quotes';
+import { Navigate } from "react-router-dom";
+
+const PrivateRoute = ({ children }) => {
+  const user = JSON.parse(localStorage.getItem("user"));
+  return user ? children : <Navigate to="/auth/login" replace />;
+};
 
 const App = () => {
   const [darkMode, setDarkMode] = useState(false);
@@ -17,6 +22,12 @@ const App = () => {
   const handleLogin = (user) => {
     setCurrentUser(user);
     localStorage.setItem('user', JSON.stringify(user)); // persist across refresh
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
   };
 
   return (
@@ -35,16 +46,15 @@ const App = () => {
         <Route
           path="/dashboard"
           element={
-            <Dashboard
-              darkMode={darkMode}
-              toggleDarkMode={toggleDarkMode}
-              currentUser={currentUser} // pass logged-in user
-            />
+            <PrivateRoute>
+              <Dashboard
+                darkMode={darkMode}
+                toggleDarkMode={toggleDarkMode}
+                currentUser={currentUser}
+                handleLogout={handleLogout} 
+              />
+            </PrivateRoute>
           }
-        />
-        <Route
-          path="/quotes"
-          element={<Quotes darkMode={darkMode} toggleDarkMode={toggleDarkMode} />}
         />
       </Routes>
     </Router>

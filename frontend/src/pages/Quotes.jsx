@@ -6,41 +6,133 @@ import DailyQuoteCard from "../components/Quotes/DailyQuoteCard";
 import PinnedQuoteCard from "../components/Quotes/PinnedQuoteCard";
 import QuoteModal from "../components/Quotes/QuoteModal";
 import "../styles/CustomScrollbar.css";
-
-const initialQuotes = [
-    { id: 1, text: "Be yourself; everyone else is taken.", author: "Oscar Wilde", mood: "Happy", color: "bg-yellow-200", isPinned: false },
-    { id: 2, text: "In the middle of every difficulty lies opportunity.", author: "Albert Einstein", mood: "Motivated", color: "bg-green-200", isPinned: false },
-];
+import { useNavigate } from "react-router-dom";
 
 const moods = ["Random", "Happy", "Motivated", "Calm"];
 
 export default function Quotes({ darkMode, toggleDarkMode }) {
-    const [savedQuotes, setSavedQuotes] = useState(initialQuotes);
+    const navigate = useNavigate();
+    const [savedQuotes, setSavedQuotes] = useState([]);
     const [activeMood, setActiveMood] = useState("Random");
     const [selectedQuote, setSelectedQuote] = useState(null);
     const [modalColor, setModalColor] = useState("");
-    const [dailyQuote, setDailyQuote] = useState(
-        savedQuotes[Math.floor(Math.random() * savedQuotes.length)]
-    );
-    const [protectedQuotes, setProtectedQuotes] = useState([]); // ✅ fixed
+    const [dailyQuote, setDailyQuote] = useState(null);
+    const logoutUser = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        navigate("/auth/login");
+    };
 
-    // Fetch protected quotes from Postgres backend if needed
     useEffect(() => {
-        // Example: fetch from /api/quotes/protected
-        // fetch('/api/quotes/protected')
-        //   .then(res => res.json())
-        //   .then(data => setProtectedQuotes(data))
-        //   .catch(err => console.log(err));
-    }, []);
+        const user = JSON.parse(localStorage.getItem("user")); // ✅ consistent key
+        const token = localStorage.getItem("token");
+
+        if (!user?.id || !token) {
+            navigate("/auth/login");
+            return;
+        }
+
+        const fetchQuotes = async () => {
+            try {
+                const res = await fetch("http://localhost:5000/api/quotes", {
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    if (res.status === 401) {
+                        // ⛔ currently: localStorage.clear();
+                        logoutUser();
+                    }
+                    console.error("Failed to fetch quotes:", data);
+                    return;
+                }
+
+                if (!Array.isArray(data)) {
+                    console.error("Quotes API did not return an array:", data);
+                    return;
+                }
+
+                const enrichedQuotes = data.map(q => ({
+                    ...q,
+                    author: q.author || "Unknown",
+                    color: "bg-yellow-200",
+                    isPinned: false
+                }));
+
+                setSavedQuotes(enrichedQuotes);
+                setDailyQuote(enrichedQuotes[Math.floor(Math.random() * enrichedQuotes.length)]);
+            } catch (err) {
+                console.error("FETCH QUOTES ERROR:", err);
+                logoutUser();
+            }
+        };
+
+        fetchQuotes();
+    }, [navigate]);
 
     const addQuote = useCallback(
-        (newQuote) =>
-            setSavedQuotes((prev) => [{ ...newQuote, id: Date.now(), isPinned: false }, ...prev]),
-        []
+        async (newQuote) => {
+            try {
+                const user = JSON.parse(localStorage.getItem("user")); // ✅ consistent key
+                const token = localStorage.getItem("token");
+
+                if (!user?.id || !token) {
+                    navigate("/auth/login");
+                    return;
+                }
+
+                const res = await fetch(`http://localhost:5000/api/quotes/user/${user.id}`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}` // ✅ send token
+                    },
+                    body: JSON.stringify({
+                        text: newQuote.text,
+                        mood: newQuote.mood
+                    })
+                });
+
+                const savedQuote = await res.json();
+
+                if (!res.ok) {
+                    if (res.status === 401) {
+                        // ⛔ currently: localStorage.clear();
+                        logoutUser();
+                    }
+                    console.error("Failed to save quote:", savedQuote);
+                    return;
+                }
+
+                if (savedQuote?.id) {
+                    const uiQuote = {
+                        ...savedQuote,
+                        author: newQuote.author,
+                        color: newQuote.color,
+                        isPinned: false
+                    };
+
+                    setSavedQuotes((prev) => [uiQuote, ...prev]);
+                    if (!dailyQuote) setDailyQuote(uiQuote);
+                }
+            } catch (error) {
+                console.error("QUOTE SAVE ERROR:", error);
+                // CHANGE THIS
+                logoutUser();
+            }
+        },
+        [dailyQuote, navigate]
     );
 
     const pinQuote = (quoteToPin) => {
-        setSavedQuotes((prev) => prev.map((q) => ({ ...q, isPinned: q.id === quoteToPin.id })));
+        setSavedQuotes((prev) =>
+            prev.map((q) => ({ ...q, isPinned: q.id === quoteToPin.id }))
+        );
         setSelectedQuote(null);
     };
 
@@ -51,26 +143,39 @@ export default function Quotes({ darkMode, toggleDarkMode }) {
 
     const setQuoteColor = (colorClass) => {
         setSavedQuotes((prev) =>
-            prev.map((q) => (q.id === selectedQuote.id ? { ...q, color: colorClass } : q))
+            prev.map((q) =>
+                q.id === selectedQuote.id ? { ...q, color: colorClass } : q
+            )
         );
         setModalColor(colorClass);
-    }
+    };
 
     const handleQuoteClick = (quote) => {
         setSelectedQuote(quote);
         setModalColor(quote.color);
     };
 
-    const pinnedQuote = useMemo(() => savedQuotes.find((q) => q.isPinned) || null, [savedQuotes]);
+    const pinnedQuote = useMemo(
+        () => savedQuotes.find((q) => q.isPinned) || null,
+        [savedQuotes]
+    );
 
     const filteredQuotes = useMemo(() => {
-        const unpinnedQuotes = savedQuotes.filter((q) => !q.isPinned || q.id === dailyQuote?.id);
-        if (activeMood === "Random") return unpinnedQuotes.filter((q) => q.id !== pinnedQuote?.id);
-        return unpinnedQuotes.filter((q) => q.mood === activeMood && q.id !== pinnedQuote?.id);
+        const unpinnedQuotes = savedQuotes.filter(
+            (q) => !q.isPinned || q.id === dailyQuote?.id
+        );
+        if (activeMood === "Random")
+            return unpinnedQuotes.filter((q) => q.id !== pinnedQuote?.id);
+        return unpinnedQuotes.filter(
+            (q) => q.mood === activeMood && q.id !== pinnedQuote?.id
+        );
     }, [savedQuotes, activeMood, dailyQuote, pinnedQuote]);
 
     return (
-        <div className={`h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-900'}`}>
+        <div
+            className={`h-screen flex flex-col overflow-hidden ${darkMode ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-900"
+                }`}
+        >
             <Navbar darkMode={darkMode} toggleDarkMode={toggleDarkMode} />
 
             <div className="p-6 flex flex-col flex-1 w-full max-w-7xl mx-auto space-y-6 min-h-0">
@@ -93,19 +198,15 @@ export default function Quotes({ darkMode, toggleDarkMode }) {
                     </div>
                 </div>
 
-                {protectedQuotes.length > 0 && (
-                    <div className="text-green-500 mb-4">
-                        Protected quotes from backend: {protectedQuotes.map(q => q.text).join(", ")}
-                    </div>
-                )}
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6 w-full">
-                    <DailyQuoteCard
-                        dailyQuote={dailyQuote}
-                        setDailyQuote={setDailyQuote}
-                        pinQuote={pinQuote}
-                        savedQuotes={savedQuotes}
-                    />
+                    {dailyQuote && (
+                        <DailyQuoteCard
+                            dailyQuote={dailyQuote}
+                            setDailyQuote={setDailyQuote}
+                            pinQuote={pinQuote}
+                            savedQuotes={savedQuotes}
+                        />
+                    )}
                     <PinnedQuoteCard pinnedQuote={pinnedQuote} />
                 </div>
 
@@ -114,8 +215,12 @@ export default function Quotes({ darkMode, toggleDarkMode }) {
                     <AddQuoteModal addQuote={addQuote} darkMode={darkMode} />
                 </div>
 
-                <div className={`custom-scrollbar flex-1 overflow-y-auto p-4 rounded-xl
-                    ${darkMode ? 'bg-gray-800 text-gray-100 border border-gray-500' : 'bg-gray-100 text-gray-900'}`}
+                <div
+                    className={`custom-scrollbar flex-1 overflow-y-auto p-4 rounded-xl
+          ${darkMode
+                            ? "bg-gray-800 text-gray-100 border border-gray-500"
+                            : "bg-gray-100 text-gray-900"
+                        }`}
                 >
                     {filteredQuotes.length > 0 ? (
                         <SavedQuotesList quotes={filteredQuotes} onQuoteClick={handleQuoteClick} />

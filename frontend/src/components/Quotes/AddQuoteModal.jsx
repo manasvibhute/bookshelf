@@ -96,7 +96,7 @@ export default function AddQuoteModal({ addQuote, darkMode }) {
               }`}
             >
               <option>Happy</option>
-              <option>Motivational</option>
+              <option>Motivated</option>
               <option>Calm</option>
               <option>Random</option>
             </select>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useNavigate } from "react-router-dom";
 
 const Login = ({ onLogin }) => {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -18,9 +20,14 @@ const Login = ({ onLogin }) => {
       const data = await response.json();
       console.log(data);
       if (data.user) {
+        // Save user + token consistently
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user)); // 👈 use "user"
+
         onLogin && onLogin(data.user);
-        navigate('/dashboard'); // after login, go to dashboard
-      } else {
+        navigate('/dashboard');
+      }
+      else {
         alert(data.msg || 'Login failed');
       }
     } catch (err) {
